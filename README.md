@@ -47,7 +47,7 @@ The files leave these unsaid, and the reader names each case instead of guessing
 - whether the reply of an edge is a paged list: its reply is left untyped;
 - what a creating or changing call answers: the return type the files give is used;
 - which fields a reply always holds: every field is optional;
-- which fields an object that a call takes may hold: the files describe objects as replies, so it is passed as any object;
+- which fields an object that a call takes may hold, where the files give the object no fields: it is passed as any object. An object they do describe, which they do as a reply, is passed with that type;
 - the description of some types the files name.
 
 A person who knows one of these adds it to the `corrections` of the package's `profile.json`, which `rule-codes/openapi` merges over the description, with the source of each beside it:

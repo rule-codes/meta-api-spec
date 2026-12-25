@@ -64,19 +64,31 @@
         }
 
         @Test
-        func `passes an object the call takes as any object and names it`() throws {
-            let parameter = Meta.APISpec.Parameter(name: "like", kind: .list(.named("Kite")), isRequired: false)
+        func `passes an object the call takes with its type, and names one the files do not describe`() throws {
+            let parameters = [
+                Meta.APISpec.Parameter(name: "like", kind: .list(.named("Kite")), isRequired: false),
+                Meta.APISpec.Parameter(name: "tail", kind: .named("Tail"), isRequired: false),
+                Meta.APISpec.Parameter(name: "extra", kind: .object, isRequired: false),
+            ]
             let files = Meta.APISpec.Files(
                 nodes: [
-                    .init(name: "Kite", operations: [.init(method: .post, endpoint: "", returns: "Kite", parameters: [parameter])])
+                    .init(
+                        name: "Kite",
+                        operations: [.init(method: .post, endpoint: "", returns: "Kite", parameters: parameters)],
+                        fields: [.init(name: "id", kind: .text)]
+                    ),
+                    .init(name: "Tail"),
                 ],
                 version: "v1.0"
             )
             let reading = try Meta.APISpec.Reading(files)
             let body = reading.document.value["paths"]?["/{kite_id}"]?["post"]?["requestBody"]?["content"]
-            let like = body?["application/x-www-form-urlencoded"]?["schema"]?["properties"]?["like"]
-            #expect(like?["items"] == ["type": "object"])
-            #expect(reading.gaps.contains { $0.kind == .input && $0.subject == "POST /{kite_id} like" })
+            let properties = body?["application/x-www-form-urlencoded"]?["schema"]?["properties"]
+            #expect(properties?["like"]?["items"] == ["$ref": "#/components/schemas/Kite"])
+            #expect(properties?["tail"] == ["$ref": "#/components/schemas/Tail"])
+            #expect(
+                reading.gaps.filter { $0.kind == .input }.map(\.subject) == ["POST /{kite_id} tail", "POST /{kite_id} extra"]
+            )
         }
 
         @Test

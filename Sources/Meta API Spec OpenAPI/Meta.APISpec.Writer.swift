@@ -7,6 +7,8 @@
 
             let nodes: Set<String>
 
+            private let bare: Set<String>
+
             let enumerations: Set<String>
 
             private(set) var paths = Paths()
@@ -20,6 +22,7 @@
             init(_ files: Meta.APISpec.Files) {
                 self.files = files
                 nodes = Set(files.nodes.map(\.name))
+                bare = Set(files.nodes.lazy.filter(\.fields.isEmpty).map(\.name))
                 enumerations = Set(files.enumerations.map(\.name))
             }
         }
@@ -162,17 +165,17 @@
         }
 
         private mutating func input(_ parameter: Meta.APISpec.Parameter, of key: String) -> Value {
-            let kind = open(parameter.kind)
-            if kind != parameter.kind { gaps.append(.init(kind: .input, subject: "\(key) \(parameter.name)")) }
-            return schema(kind)
+            if !isDescribed(parameter.kind) { gaps.append(.init(kind: .input, subject: "\(key) \(parameter.name)")) }
+            return schema(parameter.kind)
         }
 
-        private func open(_ kind: Meta.APISpec.Kind) -> Meta.APISpec.Kind {
+        private func isDescribed(_ kind: Meta.APISpec.Kind) -> Bool {
             switch kind {
-            case .named(let name) where nodes.contains(name): .object
-            case .list(let element): .list(element.map { open($0) })
-            case .map(let value): .map(value.map { open($0) })
-            default: kind
+            case .object: false
+            case .named(let name): !bare.contains(name)
+            case .list(let element): element.map { isDescribed($0) } ?? true
+            case .map(let value): value.map { isDescribed($0) } ?? true
+            default: true
             }
         }
 
