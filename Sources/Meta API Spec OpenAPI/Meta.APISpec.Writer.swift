@@ -64,7 +64,7 @@
             let server = Self.object([("url", .string("https://graph.facebook.com/\(files.version)"))])
             return Self.object([
                 ("openapi", .string("3.1.0")),
-                ("info", Self.object([("title", .string("Meta Graph API")), ("version", .string(files.version))])),
+                ("info", Self.object([("title", .string("Meta Graph API")), ("version", .string(files.version.value))])),
                 ("servers", .array(IETF.RFC.`8259`.Array([server]))),
                 ("paths", paths.value),
                 ("components", Self.object([("schemas", Self.object(schemas))])),
@@ -84,18 +84,20 @@
             if let base = operation.base { return refuse(.base(base)) }
             guard isFree else { return refuse(.node) }
             let id = "\(word)_id"
-            var path = "/{\(id)}"
+            var route = [OpenAPI.Path.Segment([.parameter(id)])]
             var place = "/\(segments.joined(separator: "/"))/{\(id)}"
             var variables = [id]
             for segment in operation.endpoint.split(separator: "/") {
-                var text = String(segment)
-                if text.hasPrefix("{"), text.hasSuffix("}") {
-                    text = "{\(text.dropFirst().dropLast().lowercased())}"
-                    variables.append(String(text.dropFirst().dropLast()))
+                var part = OpenAPI.Path.Part.literal(String(segment))
+                if segment.hasPrefix("{"), segment.hasSuffix("}") {
+                    let name = segment.dropFirst().dropLast().lowercased()
+                    part = .parameter(name)
+                    variables.append(name)
                 }
-                path += "/\(text)"
-                place += "/\(text)"
+                route.append(.init([part]))
+                place += "/\(part)"
             }
+            let path = OpenAPI.Path(route)
             let method = operation.method.rawValue
             guard !paths.holds(method, path) else { return refuse(.address) }
             let key = "\(method) \(path)"

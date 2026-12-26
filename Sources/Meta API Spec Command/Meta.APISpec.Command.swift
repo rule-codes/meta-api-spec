@@ -116,7 +116,7 @@
             return Meta.APISpec.Files(
                 nodes: nodes,
                 enumerations: enumerations,
-                version: String(version.filter { !$0.isWhitespace }),
+                version: .init(String(version.filter { !$0.isWhitespace })),
                 overrides: overrides
             )
         }

@@ -6,14 +6,14 @@ extension Meta.APISpec {
 
         public var enumerations: [Meta.APISpec.Enumeration]
 
-        public var version: String
+        public var version: Version.Opaque
 
         public private(set) var unapplied: [Meta.APISpec.Override]
 
         public init(
             nodes: [Meta.APISpec.Node],
             enumerations: [Meta.APISpec.Enumeration] = [],
-            version: String,
+            version: Version.Opaque,
             overrides: [Meta.APISpec.Override] = []
         ) {
             self.nodes = nodes
