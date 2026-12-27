@@ -32,7 +32,7 @@
 
         static func segments(_ word: String, among families: Set<[Substring]>) -> [String] {
             var shared: [Substring] = []
-            var rest = word.split(separator: "_")[...]
+            var rest = ArraySlice(word.split(separator: "_"))
             while let part = rest.first, families.contains(shared + [part]) {
                 shared.append(part)
                 rest = rest.dropFirst()
