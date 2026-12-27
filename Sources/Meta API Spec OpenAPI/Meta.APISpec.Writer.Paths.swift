@@ -7,8 +7,6 @@
 
             private(set) var order: [OpenAPI.Path] = []
 
-            private(set) var places: [OpenAPI.Path: String] = [:]
-
             private(set) var members: [OpenAPI.Path: [(key: String, value: IETF.RFC.`8259`.Value)]] = [:]
         }
     }
@@ -20,17 +18,20 @@
         }
 
         mutating func add(_ method: String, _ path: OpenAPI.Path, at place: String, _ operation: IETF.RFC.`8259`.Value) {
-            if members[path] == nil {
+            let member = (key: method.lowercased(), value: operation)
+            if members[path]?.append(member) == nil {
                 order.append(path)
-                places[path] = place
-                members[path] = [("x-place", .string(place))]
+                members[path] = [("x-place", .string(place)), member]
             }
-            members[path, default: []].append((method.lowercased(), operation))
             operations.append("\(method) \(path)")
         }
 
         var value: IETF.RFC.`8259`.Value {
-            .object(IETF.RFC.`8259`.Object(order.map { (key: $0.description, value: .object(.init(members[$0] ?? []))) }))
+            .object(
+                IETF.RFC.`8259`.Object(
+                    order.compactMap { path in members[path].map { (key: path.description, value: .object(.init($0))) } }
+                )
+            )
         }
     }
 #endif

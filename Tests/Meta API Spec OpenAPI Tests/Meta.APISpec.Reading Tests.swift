@@ -69,6 +69,9 @@
                 Meta.APISpec.Parameter(name: "like", kind: .list(.named("Kite")), isRequired: false),
                 Meta.APISpec.Parameter(name: "tail", kind: .named("Tail"), isRequired: false),
                 Meta.APISpec.Parameter(name: "extra", kind: .object, isRequired: false),
+                Meta.APISpec.Parameter(name: "extras", kind: .map(.list(.object)), isRequired: false),
+                Meta.APISpec.Parameter(name: "any", kind: .list(nil), isRequired: false),
+                Meta.APISpec.Parameter(name: "others", kind: .map(nil), isRequired: false),
             ]
             let files = Meta.APISpec.Files(
                 nodes: [
@@ -87,7 +90,9 @@
             #expect(properties?["like"]?["items"] == ["$ref": "#/components/schemas/Kite"])
             #expect(properties?["tail"] == ["$ref": "#/components/schemas/Tail"])
             #expect(
-                reading.gaps.filter { $0.kind == .input }.map(\.subject) == ["POST /{kite_id} tail", "POST /{kite_id} extra"]
+                reading.gaps.filter { $0.kind == .input }.map(\.subject) == [
+                    "POST /{kite_id} tail", "POST /{kite_id} extra", "POST /{kite_id} extras",
+                ]
             )
         }
 
@@ -137,6 +142,212 @@
                 version: "v1.0"
             )
             #expect(try Meta.APISpec.Reading(files).operations == ["DELETE /{\(word)_id}"])
+        }
+
+        @Test(arguments: [
+            ("Kite", "/kite/{kite_id}"), ("KiteShop", "/kite/shop/{kite_shop_id}"), ("Kite_Owner", "/kite/owner/{kite_owner_id}"),
+            ("KITEShopA", "/kite/shop/a/{kite_shop_a_id}"), ("Boat1Shed", "/boat1_shed/{boat1_shed_id}"), ("_Mast", "/mast/{_mast_id}"),
+        ])
+        func `places a node by the words of its name`(node: String, place: String) throws {
+            let names = ["Kite", "KiteShop", "Kite_Owner", "KITEShopA", "Boat1Shed", "_Mast"]
+            let files = Meta.APISpec.Files(
+                nodes: names.map { .init(name: $0, operations: [.init(method: .get, endpoint: "", returns: $0)]) },
+                version: "v1.0"
+            )
+            let items = try #require(try Meta.APISpec.Reading(files).document.paths?.items)
+            let index = try #require(names.firstIndex(of: node))
+            #expect(items[items.names[index]]?.extensions["x-place"]?.string == place)
+        }
+
+        @Test
+        func `refuses a call that takes a name twice and requires both`() {
+            let parameter = Meta.APISpec.Parameter(name: "tail", kind: .text, isRequired: true)
+            let files = Meta.APISpec.Files(
+                nodes: [
+                    .init(
+                        name: "Kite",
+                        operations: [.init(method: .post, endpoint: "", returns: "Kite", parameters: [parameter, parameter])]
+                    )
+                ],
+                version: "v1.0"
+            )
+            let error = #expect(throws: Meta.APISpec.Reading.Error.self) { try Meta.APISpec.Reading(files) }
+            #expect(error?.description.hasPrefix("the description cannot be read back: schema(") == true)
+        }
+
+        @Test
+        func `writes each form of the description`() throws {
+            let files = Meta.APISpec.Files(
+                nodes: [
+                    .init(
+                        name: "Kite",
+                        operations: [
+                            .init(method: .get, endpoint: "tails/{Tail-ID}", returns: "Tail"),
+                            .init(
+                                method: .get,
+                                endpoint: "",
+                                returns: "Kite",
+                                parameters: [
+                                    .init(name: "fields", kind: .list(.text), isRequired: true),
+                                    .init(name: "at", kind: .datetime, isRequired: false),
+                                ]
+                            ),
+                            .init(
+                                method: .put,
+                                endpoint: "",
+                                returns: "list<",
+                                parameters: [
+                                    .init(name: "color", kind: .named("Kite_color"), isRequired: true),
+                                    .init(name: "size", kind: .number, isRequired: false),
+                                ]
+                            ),
+                            .init(
+                                method: .post,
+                                endpoint: "",
+                                returns: "map<string, int>",
+                                parameters: [.init(name: "photo", kind: .file, isRequired: false)],
+                                isVideoUpload: true
+                            ),
+                            .init(method: .delete, endpoint: "", returns: "Object"),
+                            .init(method: .post, endpoint: "land", returns: "bool"),
+                        ],
+                        fields: [
+                            .init(name: "any", kind: .mixed), .init(name: "names", kind: .list(.text)),
+                            .init(name: "others", kind: .list(nil)), .init(name: "map", kind: .map(nil)),
+                            .init(name: "photo", kind: .file), .init(name: "color", kind: .named("Kite_color")),
+                            .init(name: "owner", kind: .named("Weather")),
+                        ]
+                    ),
+                    .init(name: "Tail"),
+                ],
+                enumerations: [
+                    .init(name: "Kite_color", values: ["RED", "BLUE"]), .init(name: "Kite_shape", values: []),
+                    .init(name: "Tail", values: ["LONG"]),
+                ],
+                version: "v1.0"
+            )
+            let id = #"{"name": "kite_id", "in": "path", "required": true, "schema": {"type": "string"}}"#
+            let expected = """
+                {
+                  "openapi": "3.1.0",
+                  "info": {"title": "Meta Graph API", "version": "v1.0"},
+                  "servers": [{"url": "https://graph.facebook.com/v1.0"}],
+                  "paths": {
+                    "/{kite_id}": {
+                      "get": {
+                        "parameters": [
+                          \(id),
+                          {
+                            "name": "fields", "in": "query", "required": true,
+                            "schema": {"type": "array", "items": {"type": "string"}}
+                          },
+                          {"name": "at", "in": "query", "required": false, "schema": {"type": "string"}}
+                        ],
+                        "responses": {
+                          "200": {
+                            "description": "Kite",
+                            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Kite"}}}
+                          }
+                        }
+                      },
+                      "put": {
+                        "parameters": [\(id)],
+                        "requestBody": {
+                          "content": {
+                            "application/x-www-form-urlencoded": {
+                              "schema": {
+                                "type": "object",
+                                "properties": {
+                                  "color": {"$ref": "#/components/schemas/Kite_color"}, "size": {"type": "number"}
+                                },
+                                "required": ["color"]
+                              }
+                            }
+                          },
+                          "required": true
+                        },
+                        "responses": {"200": {"description": "list<", "content": {"application/json": {"schema": {}}}}}
+                      },
+                      "post": {
+                        "parameters": [\(id)],
+                        "requestBody": {
+                          "content": {
+                            "multipart/form-data": {
+                              "schema": {
+                                "type": "object", "properties": {"photo": {"type": "string", "format": "binary"}}
+                              }
+                            }
+                          },
+                          "required": false
+                        },
+                        "responses": {
+                          "200": {
+                            "description": "map<string, int>",
+                            "content": {
+                              "application/json": {
+                                "schema": {
+                                  "type": "object", "additionalProperties": {"type": "integer", "format": "int64"}
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "servers": [{"url": "https://graph-video.facebook.com/v1.0"}]
+                      },
+                      "delete": {
+                        "parameters": [\(id)],
+                        "responses": {
+                          "200": {"description": "Object", "content": {"application/json": {"schema": {"type": "object"}}}}
+                        }
+                      },
+                      "x-place": "/kite/{kite_id}"
+                    },
+                    "/{kite_id}/tails/{tail-id}": {
+                      "get": {
+                        "parameters": [
+                          \(id), {"name": "tail-id", "in": "path", "required": true, "schema": {"type": "string"}}
+                        ],
+                        "responses": {"200": {"description": "Tail", "content": {"application/json": {"schema": {}}}}}
+                      },
+                      "x-place": "/kite/{kite_id}/tails/{tail-id}"
+                    },
+                    "/{kite_id}/land": {
+                      "post": {
+                        "parameters": [\(id)],
+                        "responses": {
+                          "200": {"description": "bool", "content": {"application/json": {"schema": {"type": "boolean"}}}}
+                        }
+                      },
+                      "x-place": "/kite/{kite_id}/land"
+                    }
+                  },
+                  "components": {
+                    "schemas": {
+                      "Kite": {
+                        "type": "object",
+                        "properties": {
+                          "any": {}, "names": {"type": "array", "items": {"type": "string"}},
+                          "others": {"type": "array", "items": {}}, "map": {"type": "object"},
+                          "photo": {"type": "string", "format": "binary"},
+                          "color": {"$ref": "#/components/schemas/Kite_color"}, "owner": {}
+                        }
+                      },
+                      "Tail": {"type": "object"},
+                      "Kite_color": {"type": "string", "enum": ["RED", "BLUE"]},
+                      "Kite_shape": {"type": "string"}
+                    }
+                  }
+                }
+                """
+            let reading = try Meta.APISpec.Reading(files)
+            #expect(try reading.document.value == IETF.RFC.`8259`.Decode.parse(Array(bitPatterns: expected.utf8)))
+            #expect(reading.document.components?.schemas?.names == ["Kite", "Tail", "Kite_color", "Kite_shape"])
+            #expect(
+                reading.operations == [
+                    "GET /{kite_id}", "PUT /{kite_id}", "POST /{kite_id}", "DELETE /{kite_id}", "GET /{kite_id}/tails/{tail-id}",
+                    "POST /{kite_id}/land",
+                ]
+            )
         }
     }
 #endif

@@ -23,8 +23,8 @@
 
     extension Meta.APISpec.Command {
 
-        public static func main() async -> Never {
-            await Command::Command.main(Self.self, initial: Self())
+        public static func main(_ arguments: [String] = Command::Command.arguments) async -> Never {
+            await Command::Command.main(Self.self, initial: Self(), arguments: arguments)
         }
 
         public static var configuration: Command::Command.Configuration {
@@ -82,9 +82,7 @@
                 let directory = File.Directory(try File.Path(specs))
                 try directory.walk.files { file in
                     if file.extension == "json" {
-                        let path = String(file.path)
-                        let name = path.split(separator: "/").last.map { String($0.dropLast(5)) } ?? path
-                        found.append((name, path))
+                        found.append((String(String(file.name).dropLast(5)), String(file.path)))
                     }
                     return .continue
                 }

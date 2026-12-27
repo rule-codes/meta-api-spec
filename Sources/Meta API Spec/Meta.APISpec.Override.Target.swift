@@ -19,26 +19,32 @@ extension Meta.APISpec.Override.Target {
             self = .node
             return
         }
-        let quoted = selector.split(separator: "'", omittingEmptySubsequences: false).map(String.init)
-        guard quoted.count % 2 == 1 else { return nil }
-        let shape = quoted.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
-        let words = quoted.enumerated().filter { $0.offset % 2 == 1 }.map(\.element)
-        let operation = ["$.apis[?(@.method==", " && @.endpoint=="]
-        switch shape {
-        case ["$.fields[?(@.name==", ")]"]:
-            self = .field(words[0])
-
-        case operation + [")]"]:
-            self = .operation(method: words[0], endpoint: words[1])
-
-        case operation + [")].params[?(@.name==", ")]"]:
-            self = .parameter(method: words[0], endpoint: words[1], name: words[2])
-
-        case operation + [")][", "][?(@.name==", ")]"] where words[2] == "params":
-            self = .parameter(method: words[0], endpoint: words[1], name: words[3])
-
-        default:
+        var rest = Substring(selector)
+        func take(_ text: String) -> Bool {
+            guard rest.hasPrefix(text) else { return false }
+            rest = rest.dropFirst(text.count)
+            return true
+        }
+        func word() -> String? {
+            let word = rest.prefix { $0 != "'" }
+            rest = rest.dropFirst(word.count)
+            return take("'") ? String(word) : nil
+        }
+        if take("$.fields[?(@.name=='") {
+            guard let name = word(), rest == ")]" else { return nil }
+            self = .field(name)
+            return
+        }
+        guard take("$.apis[?(@.method=='"), let method = word(), take(" && @.endpoint=='"), let endpoint = word(),
+            take(")]")
+        else { return nil }
+        guard !rest.isEmpty else {
+            self = .operation(method: method, endpoint: endpoint)
+            return
+        }
+        guard take(".params[?(@.name=='") || take("['params'][?(@.name=='"), let name = word(), rest == ")]" else {
             return nil
         }
+        self = .parameter(method: method, endpoint: endpoint, name: name)
     }
 }
