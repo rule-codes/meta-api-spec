@@ -29,19 +29,23 @@ extension Meta.APISpec.Files {
 
     private mutating func apply(_ override: Meta.APISpec.Override) -> Bool {
         guard let index = nodes.firstIndex(where: { $0.name == override.node }) else { return false }
+        return Self.apply(override, to: &nodes[index])
+    }
+
+    private static func apply(_ override: Meta.APISpec.Override, to node: inout Meta.APISpec.Node) -> Bool {
         switch override.target {
         case .node:
             return false
 
         case .field(let name):
-            guard let field = nodes[index].fields.firstIndex(where: { $0.name == name }) else { return false }
+            guard let field = node.fields.firstIndex(where: { $0.name == name }) else { return false }
             switch override.name {
             case "type":
                 guard let kind = override.value.string.flatMap({ Meta.APISpec.Kind($0) }) else { return false }
-                nodes[index].fields[field].kind = kind
+                node.fields[field].kind = kind
 
             case "not_visible" where override.value.bool == true:
-                nodes[index].fields.remove(at: field)
+                node.fields.remove(at: field)
 
             default:
                 return false
@@ -49,7 +53,7 @@ extension Meta.APISpec.Files {
             return true
 
         case .operation(let method, let endpoint):
-            return change(index, method, endpoint) { operation in
+            return change(&node, method, endpoint) { operation in
                 switch override.name {
                 case "return":
                     guard let returns = override.value.string else { return false }
@@ -65,7 +69,7 @@ extension Meta.APISpec.Files {
             }
 
         case .parameter(let method, let endpoint, let name):
-            return change(index, method, endpoint) { operation in
+            return change(&node, method, endpoint) { operation in
                 guard let parameter = operation.parameters.firstIndex(where: { $0.name == name }) else { return false }
                 switch override.name {
                 case "type":
@@ -83,14 +87,14 @@ extension Meta.APISpec.Files {
         }
     }
 
-    private mutating func change(
-        _ node: Int,
+    private static func change(
+        _ node: inout Meta.APISpec.Node,
         _ method: String,
         _ endpoint: String,
         _ body: (inout Meta.APISpec.Operation) -> Bool
     ) -> Bool {
-        let found = nodes[node].operations.firstIndex { $0.method.rawValue == method && $0.endpoint == endpoint }
+        let found = node.operations.firstIndex { $0.method.rawValue == method && $0.endpoint == endpoint }
         guard let found else { return false }
-        return body(&nodes[node].operations[found])
+        return body(&node.operations[found])
     }
 }

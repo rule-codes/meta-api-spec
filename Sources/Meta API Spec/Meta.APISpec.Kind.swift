@@ -59,18 +59,14 @@ extension Meta.APISpec.Kind {
 
     private static func trimmed(_ text: Substring) -> Substring {
         var text = text.drop { $0 == " " }
-        while text.last == " " { text.removeLast() }
+        while text.last == " " { _ = text.popLast() }
         return text
     }
 
     private static func parts(_ text: Substring) -> [Substring] {
         var depth = 0
         return text.split(omittingEmptySubsequences: false) { character in
-            switch character {
-            case "<": depth += 1
-            case ">": depth -= 1
-            default: break
-            }
+            depth += character == "<" ? 1 : character == ">" ? -1 : 0
             return character == "," && depth == 0
         }
     }
