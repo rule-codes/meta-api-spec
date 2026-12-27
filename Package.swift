@@ -28,7 +28,7 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/meta", branch: "main"),
+        .package(url: "https://github.com/rule-codes/meta-publications", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
         .package(url: "https://github.com/rule-codes/openapi", branch: "main"),
         .package(url: "https://github.com/rule-codes/version", branch: "main"),
@@ -39,7 +39,7 @@ let package = Package(
         .target(
             name: "Meta API Spec",
             dependencies: [
-                .product(name: "Meta", package: "meta"),
+                .product(name: "Meta", package: "meta-publications"),
                 .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
                 .product(name: "Version", package: "version"),
             ]
