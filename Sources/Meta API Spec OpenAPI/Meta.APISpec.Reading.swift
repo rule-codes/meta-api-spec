@@ -32,4 +32,7 @@
             )
         }
     }
+
+    extension Meta.APISpec.Reading: Swift.Equatable {}
+    extension Meta.APISpec.Reading: Swift.Hashable {}
 #endif

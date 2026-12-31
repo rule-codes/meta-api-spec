@@ -15,4 +15,7 @@
             }
         }
     }
+
+    extension Meta.APISpec.Reading.Error: Swift.Equatable {}
+    extension Meta.APISpec.Reading.Error: Swift.Hashable {}
 #endif

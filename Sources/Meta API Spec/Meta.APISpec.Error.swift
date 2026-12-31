@@ -1,6 +1,6 @@
 extension Meta.APISpec {
 
-    public enum Error: Swift.Error, Hashable, Sendable {
+    public enum Error: Swift.Error, Hashable {
 
         case unexpected(at: String)
 
