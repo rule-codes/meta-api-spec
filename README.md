@@ -4,7 +4,7 @@ Use this package when you read the files in which Meta describes its Graph API t
 
 Class: standard.
 
-Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year. The licence covers this reader. Meta's files are not part of it and are not in this repository: Meta's own licence applies to them and to what is made from them.
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €2,000 a year. The licence covers this reader. Meta's files are not part of it and are not in this repository: Meta's own licence applies to them and to what is made from them.
 
 ## Install
 
