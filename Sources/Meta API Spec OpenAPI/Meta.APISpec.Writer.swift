@@ -111,16 +111,17 @@
             if !hasBody {
                 for parameter in operation.parameters {
                     let schema = input(parameter, of: key)
-                    let value: (String, Value) =
-                        isJSONText(parameter.kind)
-                        ? ("content", Self.object([("application/json", Self.object([("schema", schema)]))]))
-                        : ("schema", schema)
-                    parameters.append(
-                        Self.object([
-                            ("name", .string(parameter.name)), ("in", .string("query")),
-                            ("required", .bool(parameter.isRequired)), value,
-                        ])
-                    )
+                    var members: [(String, Value)] = [
+                        ("name", .string(parameter.name)), ("in", .string("query")), ("required", .bool(parameter.isRequired)),
+                    ]
+                    if isJoined(parameter) {
+                        members += Self.joined + [("schema", schema)]
+                    } else if isJSONText(parameter.kind) {
+                        members.append(("content", Self.object([("application/json", Self.object([("schema", schema)]))])))
+                    } else {
+                        members.append(("schema", schema))
+                    }
+                    parameters.append(Self.object(members))
                 }
             }
             var members: [(String, Value)] = [("parameters", .array(IETF.RFC.`8259`.Array(parameters)))]
@@ -166,15 +167,23 @@
             let isUpload = parameters.contains { $0.kind == .file }
             let media = isUpload ? "multipart/form-data" : "application/x-www-form-urlencoded"
             var content: [(String, Value)] = [("schema", Self.object(members))]
-            let texts = parameters.filter { isJSONText($0.kind) }
-            if !texts.isEmpty {
-                let stated = Self.object([("contentType", .string("application/json"))])
-                content.append(("encoding", Self.object(texts.map { ($0.name, stated) })))
+            let text = Self.object([("contentType", .string("application/json"))])
+            let encodings: [(String, Value)] = parameters.compactMap { parameter in
+                if isJoined(parameter) { return (parameter.name, Self.object(Self.joined)) }
+                return isJSONText(parameter.kind) ? (parameter.name, text) : nil
             }
+            if !encodings.isEmpty { content.append(("encoding", Self.object(encodings))) }
             return Self.object([
                 ("required", .bool(!required.isEmpty)),
                 ("content", Self.object([(media, Self.object(content))])),
             ])
+        }
+
+        private static var joined: [(String, Value)] { [("style", .string("form")), ("explode", .bool(false))] }
+
+        private func isJoined(_ parameter: Meta.APISpec.Parameter) -> Bool {
+            guard parameter.name == "fields", case .list = parameter.kind else { return false }
+            return true
         }
 
         private func isJSONText(_ kind: Meta.APISpec.Kind) -> Bool {

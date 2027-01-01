@@ -97,13 +97,14 @@
         }
 
         @Test
-        func `states a list or an object as JSON text, in a query and in a form, and no other value`() throws {
+        func `states a list or an object as JSON text and the fields joined, in a query and in a form`() throws {
             let parameters = [
                 Meta.APISpec.Parameter(name: "like", kind: .list(.named("Kite_color")), isRequired: false),
                 Meta.APISpec.Parameter(name: "tail", kind: .named("Kite"), isRequired: false),
                 Meta.APISpec.Parameter(name: "extras", kind: .map(.text), isRequired: false),
                 Meta.APISpec.Parameter(name: "color", kind: .named("Kite_color"), isRequired: false),
                 Meta.APISpec.Parameter(name: "name", kind: .text, isRequired: false),
+                Meta.APISpec.Parameter(name: "fields", kind: .list(.text), isRequired: false),
             ]
             let files = Meta.APISpec.Files(
                 nodes: [
@@ -121,11 +122,13 @@
             )
             let item = try Meta.APISpec.Reading(files).document.value["paths"]?["/{kite_id}"]
             let query = try #require(item?["get"]?["parameters"]?.array).dropFirst()
-            #expect(query.map { $0["content"]?["application/json"]?["schema"] != nil } == [true, true, true, false, false])
-            #expect(query.map { $0["schema"] != nil } == [false, false, false, true, true])
+            #expect(query.map { $0["content"]?["application/json"]?["schema"] != nil } == [true, true, true, false, false, false])
+            #expect(query.map { $0["schema"] != nil } == [false, false, false, true, true, true])
+            #expect(query.last?["explode"] == false)
             let form = item?["post"]?["requestBody"]?["content"]?["application/x-www-form-urlencoded"]
             let stated: IETF.RFC.`8259`.Value = ["contentType": "application/json"]
-            #expect(form?["encoding"] == ["like": stated, "tail": stated, "extras": stated])
+            let joined: IETF.RFC.`8259`.Value = ["style": "form", "explode": false]
+            #expect(form?["encoding"] == ["like": stated, "tail": stated, "extras": stated, "fields": joined])
         }
 
         @Test
@@ -271,7 +274,7 @@
                           \(id),
                           {
                             "name": "fields", "in": "query", "required": true,
-                            "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}
+                            "style": "form", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}
                           },
                           {"name": "at", "in": "query", "required": false, "schema": {"type": "string"}}
                         ],
