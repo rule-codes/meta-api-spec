@@ -110,10 +110,15 @@
             let hasBody = operation.method == .post || operation.method == .put
             if !hasBody {
                 for parameter in operation.parameters {
+                    let schema = input(parameter, of: key)
+                    let value: (String, Value) =
+                        isJSONText(parameter.kind)
+                        ? ("content", Self.object([("application/json", Self.object([("schema", schema)]))]))
+                        : ("schema", schema)
                     parameters.append(
                         Self.object([
                             ("name", .string(parameter.name)), ("in", .string("query")),
-                            ("required", .bool(parameter.isRequired)), ("schema", input(parameter, of: key)),
+                            ("required", .bool(parameter.isRequired)), value,
                         ])
                     )
                 }
@@ -160,10 +165,25 @@
             if !required.isEmpty { members.append(("required", Self.list(required))) }
             let isUpload = parameters.contains { $0.kind == .file }
             let media = isUpload ? "multipart/form-data" : "application/x-www-form-urlencoded"
+            var content: [(String, Value)] = [("schema", Self.object(members))]
+            let texts = parameters.filter { isJSONText($0.kind) }
+            if !texts.isEmpty {
+                let stated = Self.object([("contentType", .string("application/json"))])
+                content.append(("encoding", Self.object(texts.map { ($0.name, stated) })))
+            }
             return Self.object([
                 ("required", .bool(!required.isEmpty)),
-                ("content", Self.object([(media, Self.object([("schema", Self.object(members))]))])),
+                ("content", Self.object([(media, Self.object(content))])),
             ])
+        }
+
+        private func isJSONText(_ kind: Meta.APISpec.Kind) -> Bool {
+            switch kind {
+            case .list(let element): element != .file
+            case .map, .object: true
+            case .named(let name): nodes.contains(name) || !enumerations.contains(name)
+            case .text, .datetime, .boolean, .integer, .number, .file, .mixed: false
+            }
         }
 
         private mutating func input(_ parameter: Meta.APISpec.Parameter, of key: String) -> Value {

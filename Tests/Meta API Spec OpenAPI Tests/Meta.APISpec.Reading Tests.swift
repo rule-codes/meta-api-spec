@@ -97,6 +97,38 @@
         }
 
         @Test
+        func `states a list or an object as JSON text, in a query and in a form, and no other value`() throws {
+            let parameters = [
+                Meta.APISpec.Parameter(name: "like", kind: .list(.named("Kite_color")), isRequired: false),
+                Meta.APISpec.Parameter(name: "tail", kind: .named("Kite"), isRequired: false),
+                Meta.APISpec.Parameter(name: "extras", kind: .map(.text), isRequired: false),
+                Meta.APISpec.Parameter(name: "color", kind: .named("Kite_color"), isRequired: false),
+                Meta.APISpec.Parameter(name: "name", kind: .text, isRequired: false),
+            ]
+            let files = Meta.APISpec.Files(
+                nodes: [
+                    .init(
+                        name: "Kite",
+                        operations: [
+                            .init(method: .get, endpoint: "", returns: "Kite", parameters: parameters),
+                            .init(method: .post, endpoint: "", returns: "Kite", parameters: parameters),
+                        ],
+                        fields: [.init(name: "id", kind: .text)]
+                    )
+                ],
+                enumerations: [.init(name: "Kite_color", values: ["RED"])],
+                version: "v1.0"
+            )
+            let item = try Meta.APISpec.Reading(files).document.value["paths"]?["/{kite_id}"]
+            let query = try #require(item?["get"]?["parameters"]?.array).dropFirst()
+            #expect(query.map { $0["content"]?["application/json"]?["schema"] != nil } == [true, true, true, false, false])
+            #expect(query.map { $0["schema"] != nil } == [false, false, false, true, true])
+            let form = item?["post"]?["requestBody"]?["content"]?["application/x-www-form-urlencoded"]
+            let stated: IETF.RFC.`8259`.Value = ["contentType": "application/json"]
+            #expect(form?["encoding"] == ["like": stated, "tail": stated, "extras": stated])
+        }
+
+        @Test
         func `sends a file as multipart to the host of videos`() throws {
             let reading = try Meta.APISpec.Reading(Self.files())
             let post = reading.document.value["paths"]?["/{kite_shop_id}/kites"]?["post"]
@@ -239,7 +271,7 @@
                           \(id),
                           {
                             "name": "fields", "in": "query", "required": true,
-                            "schema": {"type": "array", "items": {"type": "string"}}
+                            "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}
                           },
                           {"name": "at", "in": "query", "required": false, "schema": {"type": "string"}}
                         ],
