@@ -1,12 +1,5 @@
 [
   {
-    "place": "Sources/Meta API Spec/Meta.APISpec.Files.swift apply index",
-    "digest": "f72bf29c1ee04641-babb46f2c3b25a82",
-    "claim": "safe",
-    "reason": "`guard let field = node.fields.firstIndex(where:)` in the same case gives the index of a field that is there, and nothing changes `node.fields` between that line and the removal.",
-    "writer": 9635
-  },
-  {
     "place": "Sources/Meta API Spec/Meta.APISpec.Kind.swift parts arithmetic",
     "digest": "94d8af54ed4cb8de-004e48f8a1d6d5c3",
     "claim": "safe",
