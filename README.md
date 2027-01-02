@@ -1,5 +1,7 @@
 # meta-api-spec
 
+Not affiliated with or endorsed by Meta.
+
 Use this package when you read the files in which Meta describes its Graph API to its Business SDKs, or when you generate a client of that API from them.
 
 Class: standard.
